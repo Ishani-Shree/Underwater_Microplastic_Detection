@@ -1,0 +1,21 @@
+# Model weights (too large for GitHub)
+models/best_model.pth
+
+# Dataset images (too large)
+dataset/train/images/
+dataset/valid/images/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+.env
+
+# History file
+history.json
+
+# Results images
+results/
+
+# VS Code
+.vscode/
