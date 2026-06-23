@@ -8,14 +8,14 @@ import random
 DATASET_DIR = Path(r"C:\microplastic\dataset")
 MODEL_PATH  = Path(r"C:\microplastic\models\best_model.pth")
 CLASS_NAMES = ["alkyd", "bead", "cellophane", "degraded", "fiber"]
-IMG_SIZE    = 224
+IMG_SIZE    = 260
 DEVICE      = torch.device("cpu")
 
 # Load model
-model = models.efficientnet_b0(weights=None)
+model = models.efficientnet_b2(weights=None)
 in_features = model.classifier[1].in_features
 model.classifier = nn.Sequential(
-    nn.Dropout(p=0.3),
+    nn.Dropout(p=0.2),
     nn.Linear(in_features, 5)
 )
 model.load_state_dict(torch.load(MODEL_PATH, map_location=DEVICE))

@@ -20,9 +20,9 @@ RESULTS_DIR.mkdir(exist_ok=True)
 CLASS_NAMES     = ["alkyd", "bead", "cellophane", "degraded", "fiber"]
 NUM_CLASSES     = 5
 BATCH_SIZE      = 16
-EPOCHS          = 30
-LR              = 1e-4
-IMG_SIZE        = 224
+EPOCHS          = 60
+LR              = 3e-4
+IMG_SIZE        = 260          # EfficientNet-B2 native resolution
 DEVICE          = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 # ─────────────────────────────────────────────────────────────────────────────
 
@@ -33,6 +33,7 @@ print(f"  Device     : {DEVICE}")
 print(f"  Classes    : {CLASS_NAMES}")
 print(f"  Epochs     : {EPOCHS}")
 print(f"  Batch size : {BATCH_SIZE}")
+print(f"  Model      : EfficientNet-B2")
 print("="*55)
 
 
@@ -53,8 +54,10 @@ class MicroplasticDataset(Dataset):
             if not lbl_path.exists():
                 continue
             try:
-                label = int(lbl_path.read_text().strip())
-            except ValueError:
+                # Supports both plain "0" and YOLO "0 cx cy w h" label format
+                first_line = lbl_path.read_text().strip().split('\n')[0]
+                label = int(first_line.split()[0])
+            except (ValueError, IndexError):
                 continue
             if 0 <= label < NUM_CLASSES:
                 self.samples.append((img_path, label))
@@ -72,29 +75,23 @@ class MicroplasticDataset(Dataset):
 
 # ── TRANSFORMS ───────────────────────────────────────────────────────────────
 train_transform = transforms.Compose([
-    transforms.Resize((IMG_SIZE, IMG_SIZE)),
+    transforms.Resize((IMG_SIZE + 20, IMG_SIZE + 20)),
+    transforms.RandomCrop(IMG_SIZE),
     transforms.RandomHorizontalFlip(),
     transforms.RandomVerticalFlip(),
-    transforms.RandomRotation(15),
-    transforms.ColorJitter(
-        brightness=0.3,
-        contrast=0.3,
-        saturation=0.2
-    ),
+    transforms.RandomRotation(20),
+    transforms.ColorJitter(brightness=0.4, contrast=0.4, saturation=0.3, hue=0.1),
+    transforms.RandomGrayscale(p=0.05),
+    transforms.RandomPerspective(distortion_scale=0.2, p=0.3),
     transforms.ToTensor(),
-    transforms.Normalize(
-        [0.485, 0.456, 0.406],
-        [0.229, 0.224, 0.225]
-    ),
+    transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
+    transforms.RandomErasing(p=0.1, scale=(0.02, 0.1)),
 ])
 
 val_transform = transforms.Compose([
     transforms.Resize((IMG_SIZE, IMG_SIZE)),
     transforms.ToTensor(),
-    transforms.Normalize(
-        [0.485, 0.456, 0.406],
-        [0.229, 0.224, 0.225]
-    ),
+    transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
 ])
 
 
@@ -129,12 +126,12 @@ for i, (name, cnt) in enumerate(zip(CLASS_NAMES, counts)):
 
 
 # ── MODEL ────────────────────────────────────────────────────────────────────
-print("\n  Loading EfficientNet-B0 (pretrained on ImageNet)...")
-model = models.efficientnet_b0(weights="IMAGENET1K_V1")
+print("\n  Loading EfficientNet-B2 (pretrained on ImageNet)...")
+model = models.efficientnet_b2(weights="IMAGENET1K_V1")
 
 in_features = model.classifier[1].in_features
 model.classifier = nn.Sequential(
-    nn.Dropout(p=0.3),
+    nn.Dropout(p=0.2),
     nn.Linear(in_features, NUM_CLASSES)
 )
 model = model.to(DEVICE)
@@ -144,10 +141,10 @@ print(f"  Total parameters: {total_params:,}")
 
 
 # ── TRAINING SETUP ───────────────────────────────────────────────────────────
-criterion = nn.CrossEntropyLoss()
-optimizer = torch.optim.Adam(model.parameters(), lr=LR)
-scheduler = torch.optim.lr_scheduler.StepLR(
-    optimizer, step_size=10, gamma=0.5
+criterion = nn.CrossEntropyLoss(label_smoothing=0.05)
+optimizer = torch.optim.AdamW(model.parameters(), lr=LR, weight_decay=1e-4)
+scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+    optimizer, T_max=EPOCHS, eta_min=1e-6
 )
 
 history = {
@@ -225,11 +222,12 @@ for epoch in range(1, EPOCHS + 1):
     else:
         tag = ""
 
+    cur_lr = scheduler.get_last_lr()[0]
     print(
         f"  Epoch {epoch:02d}/{EPOCHS} | "
         f"Train {t_acc:5.1f}% loss {t_loss:.3f} | "
         f"Val {v_acc:5.1f}% loss {v_loss:.3f} | "
-        f"{elapsed:.0f}s{tag}"
+        f"LR {cur_lr:.2e} | {elapsed:.0f}s{tag}"
     )
 
 

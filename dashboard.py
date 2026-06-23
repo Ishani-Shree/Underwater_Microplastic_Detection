@@ -10,7 +10,7 @@ from datetime import datetime
 # ── CONFIG ───────────────────────────────────────────────────────────────────
 MODEL_PATH   = Path(r"C:\microplastic\models\best_model.pth")
 CLASS_NAMES  = ["alkyd", "bead", "cellophane", "degraded", "fiber"]
-IMG_SIZE     = 224
+IMG_SIZE     = 260
 DEVICE       = torch.device("cpu")
 HISTORY_FILE = Path(r"C:\microplastic\history.json")
 
@@ -26,10 +26,10 @@ STATE_MAP = {
 app = Flask(__name__)
 
 print("Loading model...")
-model = models.efficientnet_b0(weights=None)
+model = models.efficientnet_b2(weights=None)
 in_features = model.classifier[1].in_features
 model.classifier = nn.Sequential(
-    nn.Dropout(p=0.3),
+    nn.Dropout(p=0.2),
     nn.Linear(in_features, 5)
 )
 model.load_state_dict(torch.load(MODEL_PATH, map_location=DEVICE))
@@ -163,7 +163,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
   <div class="logo-ring"><div class="logo-inner">🔬</div></div>
   <div>
     <h1>Underwater Microplastic Detection System</h1>
-    <p>EfficientNet-B0 · 5 polymer classes · Real-time AI analysis</p>
+    <p>EfficientNet-B2 · 5 polymer classes · Real-time AI analysis</p>
   </div>
   <div class="live-badge">
     <div class="live-dot"></div>
@@ -173,7 +173,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 
 <div class="stats">
   <div class="stat"><div class="stat-n">657</div><div class="stat-l">Training images</div></div>
-  <div class="stat"><div class="stat-n">100%</div><div class="stat-l">Model accuracy</div></div>
+  <div class="stat"><div class="stat-n">97.3%</div><div class="stat-l">Model accuracy</div></div>
   <div class="stat"><div class="stat-n">5</div><div class="stat-l">Plastic classes</div></div>
   <div class="stat"><div class="stat-n" id="total">0</div><div class="stat-l">Analyses done</div></div>
 </div>
@@ -409,6 +409,6 @@ if __name__ == "__main__":
     print("\n" + "="*50)
     print("  MICROPLASTIC DETECTION DASHBOARD")
     print("="*50)
-    print("  Open browser at: http://127.0.0.1:5000")
+    print("  Open browser at: http://127.0.0.1:5001")
     print("="*50 + "\n")
-    app.run(debug=False, port=5000)
+    app.run(debug=False, port=5001)
